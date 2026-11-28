@@ -8,6 +8,7 @@ local ICON = "Interface\\AddOns\\ForgetMeNot\\ForgetMeNot"
 -- Minimap button -----------------------------------------------------------
 local function PlaceButton(b)
     local a = math.rad(ns.db.minimap.angle)
+    -- sit on the ring like other minimap buttons
     local r = (Minimap:GetWidth() / 2) + 10
     b:ClearAllPoints()
     b:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
@@ -22,17 +23,31 @@ local function CreateMinimapButton()
     b:RegisterForDrag("LeftButton")
     b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
 
-    local icon = b:CreateTexture(nil, "BACKGROUND")
+    -- same layout as the standard minimap buttons: the round border's hole sits at the
+    -- top-left of the 31x31 button, not its centre, so the icon goes there too
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    bg:SetSize(24, 24)
+    bg:SetPoint("TOPLEFT", 4, -4)
+    local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(ICON)
-    icon:SetSize(20, 20)
-    icon:SetPoint("CENTER")
+    icon:SetSize(17, 17)
+    icon:SetPoint("TOPLEFT", 7, -6)
+    pcall(function()
+        if b.CreateMaskTexture then
+            local mask = b:CreateMaskTexture()
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetAllPoints(icon)
+            icon:AddMaskTexture(mask)
+        end
+    end)
     local border = b:CreateTexture(nil, "OVERLAY")
     border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT")
 
     b.badge = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.badge:SetPoint("BOTTOMRIGHT", -2, 2)
+    b.badge:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 4, -3)
 
     b:SetScript("OnDragStart", function(self)
         self:SetScript("OnUpdate", function()
@@ -76,6 +91,11 @@ local function CreateMinimapButton()
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- one-time move to the new default spot (right side); dragging still works after
+    if not ns.db.minimap.movedRight then
+        ns.db.minimap.angle = 0
+        ns.db.minimap.movedRight = true
+    end
     PlaceButton(b)
     UI.minimap = b
 end

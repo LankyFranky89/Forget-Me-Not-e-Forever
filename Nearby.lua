@@ -169,8 +169,9 @@ function N.BuildTasks()
             end
             tasks[#tasks + 1] = {
                 title = e.name,
-                detail = detail,
-                trainer = FindTrainer(function(t) return t.kind == "profession" and t.prof == e.name end,
+                detail = e.source and (detail .. " – " .. e.source.where) or detail,
+                -- Cooking/First Aid/Fishing: point to the book vendor or quest giver, not a trainer
+                trainer = e.source or FindTrainer(function(t) return t.kind == "profession" and t.prof == e.name end,
                     e.state == "train" and (e.max or 0) + 1 or nil),
             }
         end
@@ -256,6 +257,8 @@ local function SetWaypoint(t)
     if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
         C_SuperTrack.SetSuperTrackedUserWaypoint(true)
     end
+    -- the 3D arrow from Quest Ledger Forever, when it's installed
+    if QLF_PointArrow then pcall(QLF_PointArrow, t.mapID, t.x, t.y, t.name) end
     ns.Print(format("Waypoint set: %s (%.1f, %.1f)", t.name, t.x * 100, t.y * 100))
 end
 

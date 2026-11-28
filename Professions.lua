@@ -17,6 +17,49 @@ P.SECONDARY = {
     ["Fishing"]   = { [150] = "a book from a vendor", [225] = "a quest" },
 }
 
+-- Exactly where to get the book / quest. Keyed by your current cap; A = Alliance, H = Horde,
+-- N = both. map = uiMapID, x/y = 0-100 map coordinates.
+P.SOURCES = {
+    ["Cooking"] = {
+        [150] = {
+            A = { what = "Expert Cookbook (book)", npc = "Shandrina", zone = "Ashenvale, Mystral Lake", map = 1440, x = 49.6, y = 67.0 },
+            H = { what = "Expert Cookbook (book)", npc = "Wulan", zone = "Desolace, Shadowprey Village", map = 1443, x = 26.2, y = 69.8 },
+        },
+        [225] = {
+            N = { what = "quest Clamlette Surprise", npc = "Dirge Quikcleave", zone = "Tanaris, Gadgetzan inn", map = 1446, x = 52.6, y = 28.0 },
+        },
+    },
+    ["First Aid"] = {
+        [150] = {
+            A = { what = "Expert First Aid - Under Wraps (book)", npc = "Deneb Walker", zone = "Arathi Highlands, Stromgarde", map = 1417, x = 27.0, y = 58.6 },
+            H = { what = "Expert First Aid - Under Wraps (book)", npc = "Balai Lok'Wein", zone = "Dustwallow Marsh, Brackenwall", map = 1445, x = 37.0, y = 30.0 },
+        },
+        [225] = {
+            A = { what = "quest Triage", npc = "Doctor Gustaf VanHowzen", zone = "Dustwallow Marsh, Theramore", map = 1445, x = 67.6, y = 48.8 },
+            H = { what = "quest Triage", npc = "Doctor Gregory Victor", zone = "Arathi Highlands, Hammerfall", map = 1417, x = 73.4, y = 36.8 },
+        },
+    },
+    ["Fishing"] = {
+        [150] = {
+            N = { what = "Expert Fishing - The Bass and You (book)", npc = "Old Man Heming", zone = "Stranglethorn Vale, Booty Bay", map = 1434, x = 27.6, y = 77.4 },
+        },
+        [225] = {
+            N = { what = "quest Nat Pagle, Angler Extreme", npc = "Nat Pagle", zone = "Dustwallow Marsh, off the coast", map = 1445, x = 58.4, y = 60.2 },
+        },
+    },
+}
+
+-- The book/quest source for your faction, as a waypoint target (or nil)
+function P.Source(name, cap)
+    local s = P.SOURCES[name] and P.SOURCES[name][cap]
+    if not s then return nil end
+    local fac = UnitFactionGroup("player") == "Horde" and "H" or "A"
+    local e = s[fac] or s.N
+    if not e then return nil end
+    return { name = e.npc, mapID = e.map, x = e.x / 100, y = e.y / 100, source = true,
+        where = format("%s from %s (%s)", e.what, e.npc, e.zone) }
+end
+
 -- Level and skill needed for the next tier. Read from that profession's trainer
 -- (talk to it once); until then: no level requirement, Vanilla skill requirement.
 function P.Req(name, rule)
@@ -43,8 +86,9 @@ function P.Scan(level)
             local name, _, rank, maxRank = GetProfessionInfo(idx[i])
             local rule = name and P.TIERS[maxRank]
             if rule then
-                local where = (P.SECONDARY[name] and P.SECONDARY[name][maxRank]) or ("a " .. name .. " trainer")
-                local e = { name = name, rank = rank, max = maxRank, rule = rule, where = where }
+                local src = P.Source(name, maxRank)
+                local where = (src and src.where) or (P.SECONDARY[name] and P.SECONDARY[name][maxRank]) or ("a " .. name .. " trainer")
+                local e = { name = name, rank = rank, max = maxRank, rule = rule, where = where, source = src }
                 local reqLevel, reqSkill = P.Req(name, rule)
                 e.reqLevel = reqLevel
                 if rank >= reqSkill and level >= reqLevel then
@@ -100,7 +144,8 @@ local function OnCast(spellID)
                 local rule = P.TIERS[maxRank]
                 if rule and rank >= maxRank and GetTime() - lastWarn > 3 then
                     lastWarn = GetTime()
-                    local where = (P.SECONDARY[name] and P.SECONDARY[name][maxRank]) or ("a " .. name .. " trainer")
+                    local src = P.Source(name, maxRank)
+                    local where = (src and src.where) or (P.SECONDARY[name] and P.SECONDARY[name][maxRank]) or ("a " .. name .. " trainer")
                     local msg
                     local reqLevel = P.Req(name, rule)
                     if UnitLevel("player") >= reqLevel then

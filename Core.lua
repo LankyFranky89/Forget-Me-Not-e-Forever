@@ -28,7 +28,7 @@ local DEFAULTS = {
     nearYards     = 40,
     profWarn      = 5,      -- warn when this many points (or fewer) below the cap
     cities        = { ["Stormwind City"] = true, ["Ironforge"] = true },
-    minimap       = { angle = 210, hide = false },
+    minimap       = { angle = 0, hide = false },  -- 0 = right side of the minimap
     trainers      = {},     -- trainer locations, recorded when you talk to them
     chars         = {},     -- "Name-Realm" -> summary of that character's to-do list
 }
