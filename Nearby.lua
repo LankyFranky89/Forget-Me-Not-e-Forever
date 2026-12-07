@@ -264,7 +264,7 @@ end
 
 local function CreateList()
     local f = ns.MakeWindow("ForgetMeNotListFrame")
-    f:SetSize(480, 90)
+    f:SetSize(540, 90)
     f:SetPoint("TOP", 0, -140)
     f:SetFrameStrata("HIGH")
     f:SetMovable(true)
@@ -276,8 +276,7 @@ local function CreateList()
     f.rows = {}
     for i = 1, ROWS do
         local r = CreateFrame("Frame", nil, f)
-        r:SetSize(450, 40)
-        r:SetPoint("TOPLEFT", 14, -30 - (i - 1) * 44)
+        r:SetSize(510, 40)  -- height and position are set per row in ShowList
         r.title = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         r.title:SetPoint("TOPLEFT")
         r.title:SetPoint("RIGHT", -90, 0)
@@ -323,6 +322,7 @@ function N.ShowList(forced)
     local zone = GetRealZoneText()
     f.TitleText:SetText(UnitName("player") .. " – to do" .. (zone and zone ~= "" and (" in " .. zone) or ""))
     local shown = math.min(#tasks, ROWS)
+    local y = 30
     for i = 1, ROWS do
         local r, t = f.rows[i], tasks[i]
         if i <= shown then
@@ -343,12 +343,18 @@ function N.ShowList(forced)
                 r.title:SetPoint("RIGHT", -90, 0)
                 r.detail:SetPoint("RIGHT", -90, 0)
             end
+            -- stack rows by their real text height so long lines never run into the next row
+            local h = math.max(32, r.title:GetStringHeight() + 2 + r.detail:GetStringHeight() + 10)
+            r:SetHeight(h)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", 14, -y)
+            y = y + h
             r:Show()
         else
             r:Hide()
         end
     end
-    f:SetHeight(30 + shown * 44 + 40)
+    f:SetHeight(y + 40)
     f:Show()
 end
 
@@ -637,7 +643,7 @@ function N.DepartureItems(forHearth)
     if #missing > 0 then
         items[#items + 1] = { title = "Supplies", detail = "You have " .. table.concat(stext, " and ") .. " – buy more before you go" .. ns.SupplyTip(missing) }
     end
-    if not forHearth and ns.db.remindInn and IsResting() and GetBindLocation then
+    if not forHearth and ns.db.remindInn and IsResting() and not ns.CampResting() and GetBindLocation then
         local bind = GetBindLocation() or ""
         local zone, sub = GetRealZoneText() or "", GetSubZoneText() or ""
         local spot = ns.char.bindSpot

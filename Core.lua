@@ -105,6 +105,32 @@ function ns.SpellLabel(s)
     return s.name
 end
 
+-- Higher ranks of a talent spell (e.g. Rank 2+ when Rank 1 comes from a talent point):
+-- ignored unless you already know the spell. Trainers never list a talent's Rank 1, so
+-- "rank 2+ with no lower rank at the trainer and not in your spellbook" means talent.
+local function RankNum(r) return tonumber((r or ""):match("(%d+)")) end
+local function KnowsSpell(name)
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, name)
+        if ok and info then return true end
+    elseif GetSpellInfo and GetSpellInfo(name) then
+        return true
+    end
+    return false
+end
+function ns.NeedsTalent(s)
+    local n = RankNum(s.rank)
+    if not n or n < 2 then return false end
+    for _, o in pairs(ns.char.services) do
+        if o.name == s.name and o ~= s then
+            if o.known then return false end
+            local on = RankNum(o.rank)
+            if on and on < n then return false end -- a lower rank is trainable: not a talent spell
+        end
+    end
+    return not KnowsSpell(s.name)
+end
+
 local function SortSpells(a, b)
     if a.level ~= b.level then return a.level < b.level end
     if a.name ~= b.name then return a.name < b.name end
@@ -116,7 +142,7 @@ function ns.GetAvailable(level)
     level = level or UnitLevel("player")
     local list, cost = {}, 0
     for _, s in pairs(ns.char.services) do
-        if not s.known and s.level <= level and not ns.IsSkipped(s) and not ns.IsWeaponSkill(s.name) then
+        if not s.known and s.level <= level and not ns.IsSkipped(s) and not ns.IsWeaponSkill(s.name) and not ns.NeedsTalent(s) then
             list[#list + 1] = s
             cost = cost + (s.cost or 0)
         end
@@ -131,7 +157,7 @@ function ns.GetUpcoming(level, range)
     range = range or 10
     local list = {}
     for _, s in pairs(ns.char.services) do
-        if not s.known and s.level > level and s.level <= level + range and not ns.IsSkipped(s) and not ns.IsWeaponSkill(s.name) then
+        if not s.known and s.level > level and s.level <= level + range and not ns.IsSkipped(s) and not ns.IsWeaponSkill(s.name) and not ns.NeedsTalent(s) then
             list[#list + 1] = s
         end
     end
@@ -226,10 +252,31 @@ function ns.SaveSummary()
     }
 end
 
+-- Resting from a sleeping bag / tent / camp out in the world, not at an inn:
+-- no hearthstone bind reminders then. Matched on the rest buff's name.
+local CAMP_WORDS = { "sleeping bag", "bedroll", "tent", "camp", "campfire", "cozy" }
+function ns.CampResting()
+    for i = 1, 40 do
+        local name
+        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+            local d = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            name = d and d.name
+        elseif UnitBuff then
+            name = UnitBuff("player", i)
+        end
+        if not name then return false end
+        local low = name:lower()
+        for _, w in ipairs(CAMP_WORDS) do
+            if low:find(w, 1, true) then return true end
+        end
+    end
+    return false
+end
+
 -- Inn reminder: when you start resting somewhere that isn't your hearthstone spot
 local innSeen = {}   -- places already reminded about this session
 function ns.CheckInn()
-    if not ns.db.remindInn or not IsResting() then return end
+    if not ns.db.remindInn or not IsResting() or ns.CampResting() then return end
     local bind = GetBindLocation and GetBindLocation() or ""
     local sub, zone = GetSubZoneText() or "", GetRealZoneText() or ""
     if bind == "" or bind == sub or bind == zone then return end
