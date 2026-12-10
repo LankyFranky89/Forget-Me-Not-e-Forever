@@ -48,6 +48,31 @@ local function Details(i, icon)
     end
     return icon, link, desc
 end
+
+-- The trainer's own tooltip for a recipe (name, reagents, tools, what it makes),
+-- copied line by line so it can be shown later, away from the trainer.
+local scanTip
+local function RecipeTip(i)
+    if not scanTip then
+        scanTip = CreateFrame("GameTooltip", "ForgetMeNotScanTip", nil, "GameTooltipTemplate")
+    end
+    scanTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+    scanTip:ClearLines()
+    if not scanTip.SetTrainerService or not pcall(scanTip.SetTrainerService, scanTip, i) then return nil end
+    local lines = {}
+    for n = 1, scanTip:NumLines() do
+        local l = _G["ForgetMeNotScanTipTextLeft" .. n]
+        local r = _G["ForgetMeNotScanTipTextRight" .. n]
+        local lt = l and l:GetText()
+        if lt and lt ~= "" then
+            local cr, cg, cb = l:GetTextColor()
+            local rt = r and r:IsShown() and r:GetText() or nil
+            lines[#lines + 1] = { lt, cr, cg, cb, rt }
+        end
+    end
+    scanTip:Hide()
+    return #lines > 0 and lines or nil
+end
 T.ServiceInfo = ServiceInfo
 
 -- Unique key per entry. Without a rank text, the level keeps ranks apart.
@@ -177,6 +202,7 @@ local function Scan()
                         cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0,
                         known = (stype == "used"),
                         icon = ic, link = link, desc = desc,
+                        tip = RecipeTip(i),
                     }
                 end
             end

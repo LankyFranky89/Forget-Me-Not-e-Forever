@@ -282,7 +282,7 @@ local function CreateList()
         r.title:SetPoint("RIGHT", -90, 0)
         r.title:SetJustifyH("LEFT")
         r.detail = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        r.detail:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -2)
+        r.detail:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -6)
         r.detail:SetPoint("RIGHT", -90, 0)
         r.detail:SetJustifyH("LEFT")
         r.detail:SetMaxLines(2)
@@ -322,7 +322,7 @@ function N.ShowList(forced)
     local zone = GetRealZoneText()
     f.TitleText:SetText(UnitName("player") .. " – to do" .. (zone and zone ~= "" and (" in " .. zone) or ""))
     local shown = math.min(#tasks, ROWS)
-    local y = 30
+    local y = 38  -- room below the title bar
     for i = 1, ROWS do
         local r, t = f.rows[i], tasks[i]
         if i <= shown then
@@ -344,7 +344,7 @@ function N.ShowList(forced)
                 r.detail:SetPoint("RIGHT", -90, 0)
             end
             -- stack rows by their real text height so long lines never run into the next row
-            local h = math.max(32, r.title:GetStringHeight() + 2 + r.detail:GetStringHeight() + 10)
+            local h = math.max(34, r.title:GetStringHeight() + 6 + r.detail:GetStringHeight() + 14)
             r:SetHeight(h)
             r:ClearAllPoints()
             r:SetPoint("TOPLEFT", 14, -y)
@@ -368,7 +368,18 @@ local function RowTooltip(row)
     if not d then return end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     local shown = false
-    if d.link then
+    -- profession recipes: the trainer's recipe tooltip (reagents and tools), not the crafted item
+    if d.tip then
+        for n, l in ipairs(d.tip) do
+            if l[5] then
+                GameTooltip:AddDoubleLine(l[1], l[5], l[2], l[3], l[4], l[2], l[3], l[4])
+            else
+                GameTooltip:AddLine(l[1], l[2], l[3], l[4], n > 1)
+            end
+        end
+        shown = true
+    end
+    if not shown and d.link then
         shown = pcall(GameTooltip.SetHyperlink, GameTooltip, d.link)
     end
     -- class spells: try the game's own spell tooltip
@@ -388,7 +399,9 @@ local function RowTooltip(row)
     if d.skill and d.skill > 0 then GameTooltip:AddLine("Requires skill " .. d.skill, 0.7, 0.7, 0.7) end
     if d.level and d.level > 0 then GameTooltip:AddLine("Requires level " .. d.level, 0.7, 0.7, 0.7) end
     GameTooltip:AddLine("Cost: " .. ns.Money(d.cost), 1, 1, 1)
-    if not d.link and not d.desc then
+    if not d.isSpell and not d.tip then
+        GameTooltip:AddLine("Visit the trainer again to see the reagents.", 0.6, 0.6, 0.6, true)
+    elseif not d.link and not d.desc and not d.tip then
         GameTooltip:AddLine("Visit the trainer again to see more details.", 0.6, 0.6, 0.6, true)
     end
     GameTooltip:Show()
@@ -461,6 +474,16 @@ function N.ShowRecipes(prof)
             for _, r in ipairs(entry.list) do items[#items + 1] = { data = r } end
         end
     end
+    -- one profession: also show what the trainer teaches next
+    if prof then
+        local soon = ns.Prof.UpcomingRecipes(prof, 12)
+        if #soon > 0 then
+            items[#items + 1] = { header = "|cffffd100Coming up at the trainer|r" }
+            for _, r in ipairs(soon) do items[#items + 1] = { data = r, upcoming = true } end
+        elseif not ns.char.recipes[prof] then
+            items[#items + 1] = { header = "|cffaaaaaaVisit your " .. prof .. " trainer once to see its recipes.|r" }
+        end
+    end
 
     local y = 0
     local maxRows = 30
@@ -490,7 +513,12 @@ function N.ShowRecipes(prof)
             row.text:SetPoint("RIGHT", -2, 0)
             local label = d.name .. ((d.rank and d.rank ~= "") and (" (" .. d.rank .. ")") or "")
             local prefix = (d.skill and d.skill > 0) and format("|cffaaaaaa[%d]|r ", d.skill) or ""
-            if (d.cost or 0) > money then
+            if it.upcoming then
+                local need = {}
+                if UnitLevel("player") < (d.level or 0) then need[#need + 1] = "level " .. d.level end
+                row.text:SetText(prefix .. format("|cff999999%s – %s%s|r", label, ns.Money(d.cost),
+                    #need > 0 and (" (" .. table.concat(need, ", ") .. ")") or ""))
+            elseif (d.cost or 0) > money then
                 row.text:SetText(prefix .. format("|cffff5555%s – %s|r", label, ns.Money(d.cost)))
             else
                 row.text:SetText(prefix .. format("%s – %s", label, ns.Money(d.cost)))
@@ -506,13 +534,15 @@ function N.ShowRecipes(prof)
     local foot = {}
     if #items == 0 then
         foot[1] = "Nothing to learn right now.\n|cffaaaaaaTalk to your trainers to update this list.|r"
+    elseif grand == 0 then
+        foot[#foot + 1] = "|cffaaaaaaNothing to learn right now. Grey = needs more skill.|r"
     else
         if #items > maxRows then foot[#foot + 1] = format("|cffaaaaaa…and %d more|r", #items - maxRows) end
         foot[#foot + 1] = format("|cffffd100Total:|r %s   |cffffd100You have:|r %s", ns.Money(grand), ns.Money(money))
         if grand > money then foot[#foot + 1] = "|cffff5555Red = can't afford yet.|r" end
     end
     f.footer:SetText(table.concat(foot, "\n"))
-    f.TitleText:SetText(prof and (prof .. " – learnable recipes") or "What can I learn?")
+    f.TitleText:SetText(prof and (prof .. " – recipes") or "What can I learn?")
     -- sit next to the Forget-Me-Not(e) Forever panel instead of on top of it
     f:ClearAllPoints()
     local panel = ns.UI and ns.UI.panel

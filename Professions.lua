@@ -193,6 +193,32 @@ function P.RecipeList(level)
     return out
 end
 
+-- The next recipes the trainer will teach you for one profession (skill or level not reached yet),
+-- lowest skill first. Only recipes seen at a trainer are known to the addon.
+function P.UpcomingRecipes(prof, limit, level)
+    level = level or UnitLevel("player")
+    local rank = 0
+    if GetProfessions and GetProfessionInfo then
+        local idx = { GetProfessions() }
+        for i = 1, 6 do
+            if idx[i] then
+                local name, _, r = GetProfessionInfo(idx[i])
+                if name == prof then rank = r end
+            end
+        end
+    end
+    local list = {}
+    for _, r in pairs(ns.char.recipes[prof] or {}) do
+        if not r.known and ((r.skill or 0) > rank or (r.level or 0) > level) then list[#list + 1] = r end
+    end
+    table.sort(list, function(a, b)
+        if (a.skill or 0) ~= (b.skill or 0) then return (a.skill or 0) < (b.skill or 0) end
+        return a.name < b.name
+    end)
+    if limit and #list > limit then for i = #list, limit + 1, -1 do list[i] = nil end end
+    return list
+end
+
 -- Recipes you can learn now, per profession: { name, count, cost }
 function P.NewRecipes(level)
     level = level or UnitLevel("player")

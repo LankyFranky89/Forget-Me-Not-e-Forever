@@ -349,22 +349,24 @@ function UI.Refresh()
                     if self.barData then
                         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                         GameTooltip:AddLine(self.barData.name, 1, 0.82, 0)
-                        GameTooltip:AddLine("Click to open", 0.7, 0.7, 0.7)
+                        GameTooltip:AddLine("Click: recipes from the trainer", 0.7, 0.7, 0.7)
+                        GameTooltip:AddLine("Right-click: open " .. self.barData.name, 0.7, 0.7, 0.7)
                         GameTooltip:Show()
                     elseif self.data and ns.Nearby.EntryTooltip then
                         ns.Nearby.EntryTooltip(self)
                     end
                 end)
                 r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-                r:RegisterForClicks("LeftButtonUp")
-                r:SetScript("OnClick", function(self)
+                r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                r:SetScript("OnClick", function(self, button)
                     if self.toggle then
                         ns.db.collapsed[self.toggle] = not ns.db.collapsed[self.toggle] or nil
                         UI.Refresh()
                         return
                     end
                     local b = self.barData
-                    if b then UI.OpenProfession(b) end
+                    if not b then return end
+                    if button == "RightButton" or IsShiftKeyDown() then UI.OpenProfession(b) else ns.Nearby.ShowRecipes(b.name) end
                 end)
                 f.rows[i] = r
             end
